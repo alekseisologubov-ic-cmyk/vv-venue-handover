@@ -1050,6 +1050,26 @@
     return payload;
   }
 
+  // Who receives the "ready for review" email (Gmail opens with these filled in).
+  var REVIEW_MAIL_TO = ["aleksei.sologubov-ic@virginvoyages.com", "levi.mezick@virginvoyages.com", "seidy.soderholm@virginvoyages.com"];
+  function buildReviewMailUrl(){
+    function val(id){ var el = document.getElementById(id); return el ? String(el.value || "").trim() : ""; }
+    function pos(id){ var el = document.getElementById(id); if (!el || !el.value) return ""; var o = el.options && el.options[el.selectedIndex]; return o ? o.text.trim() : String(el.value).trim(); }
+    var venue = val("f-ship") || "Venue";
+    var outg = [val("f-outgoing-name"), pos("f-outgoing-pos")].filter(Boolean).join(" / ");
+    var inc = [val("f-incoming-name"), pos("f-incoming-pos")].filter(Boolean).join(" / ");
+    var date = formatDateDisplay(val("f-date"));
+    var subject = "Handover of " + venue + " — ready for review";
+    var lines = ["Hello,", "", "The handover of " + venue + " is ready for review."];
+    if (outg) lines.push("Outgoing: " + outg);
+    if (inc) lines.push("Incoming: " + inc);
+    if (date) lines.push("Handover date: " + date);
+    lines.push("", "Please open the Venue Handover app and go to In Review.", "", "Thank you" + (currentEmail ? ",\n" + currentEmail : ""));
+    var url = "https://mail.google.com/mail/?view=cm&fs=1";
+    if (currentEmail) url += "&authuser=" + encodeURIComponent(currentEmail);
+    return url + "&to=" + encodeURIComponent(REVIEW_MAIL_TO.join(",")) + "&su=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(lines.join("\n"));
+  }
+
   async function callNotifyFunction(venueKey){
     var session = (await sb.auth.getSession()).data.session;
     if (!session) throw new Error("Session not ready.");
@@ -2506,27 +2526,34 @@
         throw new Error("Saved status could not be verified in Supabase.");
       }
       var toastText = successMessage;
-      if (status === "in_review") {
-        // Send the email in the background so the screen never waits on it.
-        var notifyKey = currentVenueKey;
-        var notifyTimeout = new Promise(function(_, reject){ setTimeout(function(){ reject(new Error("Email request timed out.")); }, 20000); });
-        Promise.race([callNotifyFunction(notifyKey), notifyTimeout])
-          .then(function(){ showToast("Reviewers notified by email"); })
-          .catch(function(notifyErr){ console.error("Review email failed:", notifyErr); showToast("Sent for review, but the email notification failed"); });
-      }
       showToast(toastText);
       window.location.hash = "submitted?filter=" + encodeURIComponent(filter);
+      return true;
     } catch (err) {
       console.error("Handover status transition failed:", status, err);
       setSyncStatus("error");
       window.alert("The handover was NOT moved. Save/permission error: " + (err && err.message ? err.message : err));
+      return false;
     } finally {
       if (btn) btn.disabled = false;
     }
   }
 
   document.getElementById("btn-send-review-handover").addEventListener("click", async function(){
-    await saveStatusAndNavigate("in_review", "in_review", "Sent for review");
+    // Ask first (inside the click, so the browser lets us open the Gmail tab).
+    var sendMail = window.confirm("Send an email notification to the reviewers?\n\nOK = open Gmail with the message ready to send.\nCancel = send for review without an email.");
+    var mailTab = null, mailUrl = "";
+    if (sendMail) {
+      mailUrl = buildReviewMailUrl();
+      try { mailTab = window.open("", "_blank"); } catch (e) { mailTab = null; }
+      if (mailTab && mailTab.document) { try { mailTab.document.write("<p style='font-family:sans-serif'>Opening Gmail…</p>"); } catch (e) {} }
+    }
+    var movedOk = await saveStatusAndNavigate("in_review", "in_review", "Sent for review");
+    if (sendMail) {
+      if (!movedOk) { if (mailTab) { try { mailTab.close(); } catch (e) {} } }
+      else if (mailTab) { mailTab.location.href = mailUrl; }
+      else { window.open(mailUrl, "_blank"); showToast("If Gmail did not open, allow pop-ups for this site"); }
+    }
   });
 
   document.getElementById("btn-send-back-handover").addEventListener("click", async function(){
