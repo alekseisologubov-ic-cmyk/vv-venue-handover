@@ -1051,7 +1051,20 @@
   }
 
   // Who receives the "ready for review" email (Gmail opens with these filled in).
-  var REVIEW_MAIL_TO = ["aleksei.sologubov-ic@virginvoyages.com", "levi.mezick@virginvoyages.com", "seidy.soderholm@virginvoyages.com"];
+  // The email goes to the Sr Executive Chef of the ship the handover belongs to.
+  // Fill in each ship's address between the quotes. A ship left empty falls back to REVIEW_MAIL_FALLBACK.
+  var SHIP_SR_CHEF_EMAIL = {
+    "brilliant-lady": "",
+    "resilient-lady": "",
+    "scarlet-lady":   "",
+    "valiant-lady":   ""
+  };
+  var REVIEW_MAIL_FALLBACK = ["aleksei.sologubov-ic@virginvoyages.com", "levi.mezick@virginvoyages.com", "seidy.soderholm@virginvoyages.com"];
+  function reviewMailRecipients(){
+    var ship = String(currentVenueKey || "").split("__")[0];
+    var one = String(SHIP_SR_CHEF_EMAIL[ship] || "").trim();
+    return one ? [one] : REVIEW_MAIL_FALLBACK;
+  }
   function buildReviewMailUrl(){
     function val(id){ var el = document.getElementById(id); return el ? String(el.value || "").trim() : ""; }
     function pos(id){ var el = document.getElementById(id); if (!el || !el.value) return ""; var o = el.options && el.options[el.selectedIndex]; return o ? o.text.trim() : String(el.value).trim(); }
@@ -1067,7 +1080,7 @@
     lines.push("", "Please open the Venue Handover app and go to In Review.", "", "Thank you" + (currentEmail ? ",\n" + currentEmail : ""));
     var url = "https://mail.google.com/mail/?view=cm&fs=1";
     if (currentEmail) url += "&authuser=" + encodeURIComponent(currentEmail);
-    return url + "&to=" + encodeURIComponent(REVIEW_MAIL_TO.join(",")) + "&su=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(lines.join("\n"));
+    return url + "&to=" + encodeURIComponent(reviewMailRecipients().join(",")) + "&su=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(lines.join("\n"));
   }
 
   async function callNotifyFunction(venueKey){
