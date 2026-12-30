@@ -1051,19 +1051,32 @@
   }
 
   // Who receives the "ready for review" email (Gmail opens with these filled in).
-  // The email goes to the Sr Executive Chef of the ship the handover belongs to.
-  // Fill in each ship's address between the quotes. A ship left empty falls back to REVIEW_MAIL_FALLBACK.
+  // Who gets the "ready for review" email:
+  //  - Sr Executive Chef handover        -> the review team (REVIEW_TEAM_EMAILS).
+  //  - Executive Pastry Chef handover    -> the review team + the ship's Sr Executive Chef.
+  //  - everything else (Executive Chef, Executive Sous Chef, ...) -> only the ship's Sr Executive Chef.
+  var REVIEW_TEAM_EMAILS = [
+    "aleksei.sologubov-ic@virginvoyages.com",
+    "levi.mezick@virginvoyages.com",
+    "seidy.soderholm@virginvoyages.com",
+    "jamesadam.noffsinger@virginvoyages.com",
+    "andrew.diclementi@virginvoyages.com"
+  ];
   var SHIP_SR_CHEF_EMAIL = {
     "brilliant-lady": "",
     "resilient-lady": "",
     "scarlet-lady":   "",
     "valiant-lady":   ""
   };
-  var REVIEW_MAIL_FALLBACK = ["aleksei.sologubov-ic@virginvoyages.com", "levi.mezick@virginvoyages.com", "seidy.soderholm@virginvoyages.com"];
   function reviewMailRecipients(){
+    var posEl = document.getElementById("f-outgoing-pos");
+    var posText = "";
+    if (posEl && posEl.value) { var o = posEl.options && posEl.options[posEl.selectedIndex]; posText = o ? o.text : String(posEl.value); }
     var ship = String(currentVenueKey || "").split("__")[0];
-    var one = String(SHIP_SR_CHEF_EMAIL[ship] || "").trim();
-    return one ? [one] : REVIEW_MAIL_FALLBACK;
+    var shipChef = String(SHIP_SR_CHEF_EMAIL[ship] || "").trim();
+    if (/(senior|sr\.?)\s*executive/i.test(posText)) return REVIEW_TEAM_EMAILS;
+    if (/pastry/i.test(posText)) return shipChef ? REVIEW_TEAM_EMAILS.concat([shipChef]) : REVIEW_TEAM_EMAILS;
+    return shipChef ? [shipChef] : []; // blank "To" until the ship's Sr Executive Chef address is filled in
   }
   function buildReviewMailUrl(){
     function val(id){ var el = document.getElementById(id); return el ? String(el.value || "").trim() : ""; }
